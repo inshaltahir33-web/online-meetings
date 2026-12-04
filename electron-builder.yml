@@ -1,0 +1,12 @@
+appId: com.bindlabs.onlinemeetings
+productName: Online Meetings
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist-electron/**
+  - dist-renderer/**
+  - package.json
+npmRebuild: false
+win:
+  target: dir

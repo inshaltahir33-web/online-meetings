@@ -1,0 +1,10 @@
+{
+  "_comment": "PLACEHOLDERS: replace with the real Product identity values from Partner Center.",
+  "identityName": "BindLabs.OnlineMeetings",
+  "publisher": "CN=00000000-0000-0000-0000-000000000000",
+  "publisherDisplayName": "Bind Labs",
+  "displayName": "Online Meetings",
+  "version": "0.1.0.0",
+  "executable": "Online Meetings.exe",
+  "sdkBin": "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64"
+}
