@@ -94,6 +94,11 @@ const manifest = (arch) => `<?xml version="1.0" encoding="utf-8"?>
         <uap:DefaultTile Wide310x150Logo="Assets\\Wide310x150Logo.png" />
       </uap:VisualElements>
       <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="onlinemeetings">
+            <uap:DisplayName>${cfg.displayName}</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
         <desktop:Extension Category="windows.startupTask" Executable="${cfg.executable}" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="OnlineMeetingsStartup" Enabled="false" DisplayName="${cfg.displayName}" />
         </desktop:Extension>

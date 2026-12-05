@@ -1,6 +1,6 @@
-import { BellRinging, Clock } from '@phosphor-icons/react';
+import { Bell, BellRinging, Clock } from '@phosphor-icons/react';
 import { formatChipDate, formatTaskTime } from '../../core/tasks';
-import type { Reminder } from '../../core/reminders';
+import { snoozedUntilLabel, type Reminder } from '../../core/reminders';
 import { Button } from './Button';
 import { Card } from './Card';
 import { Chip } from './Chip';
@@ -16,6 +16,7 @@ interface ReminderCardProps {
 }
 
 export function ReminderCard({ reminder, onToggleEnabled, onEdit, onDelete }: ReminderCardProps) {
+  const snoozed = snoozedUntilLabel(reminder);
   return (
     <Card className="flex flex-col gap-3 p-3">
       <div className="flex items-center justify-between gap-2">
@@ -43,6 +44,7 @@ export function ReminderCard({ reminder, onToggleEnabled, onEdit, onDelete }: Re
       <div className="flex flex-wrap gap-1.5">
         <Chip>{formatChipDate(reminder.fireAt)}</Chip>
         <Chip icon={<Clock size={14} aria-hidden />}>{formatTaskTime(reminder.fireAt)}</Chip>
+        {snoozed && <Chip icon={<Bell size={14} aria-hidden />}>{snoozed}</Chip>}
       </div>
       <div className={cx('flex min-h-[52px] flex-col gap-1', !reminder.enabled && 'opacity-60')}>
         <h3 className="break-words text-ui-lg font-semibold text-text">{reminder.title}</h3>

@@ -33,12 +33,8 @@ export class NotificationScheduler {
   refresh(): void {
     this.clearTimer();
     const now = Date.now();
-    let items: ScheduledItem[] = [];
-    try {
-      items = this.sources.flatMap((source) => source());
-    } catch (error) {
-      this.log(`scheduler: reading items failed: ${String(error)}`);
-    }
+    let items = this.readItems();
+    let fired = false;
     for (const item of [...items].sort((a, b) => a.at - b.at)) {
       const id = `${item.key}@${item.at}`;
       if (item.at > now || this.handled.has(id)) continue;
@@ -46,7 +42,10 @@ export class NotificationScheduler {
       const stale = !this.started || (item.at <= this.lastChecked && item.at <= now - GRACE_MS);
       if (stale) continue;
       this.fire(item);
+      fired = true;
     }
+    // Firing may schedule follow-ups (a repeat's next time), so read again.
+    if (fired) items = this.readItems();
     this.started = true;
     this.lastChecked = now;
     const next = nextDueAt(items, now);
@@ -65,6 +64,15 @@ export class NotificationScheduler {
   stop(): void {
     this.clearTimer();
     this.sources.length = 0;
+  }
+
+  private readItems(): ScheduledItem[] {
+    try {
+      return this.sources.flatMap((source) => source());
+    } catch (error) {
+      this.log(`scheduler: reading items failed: ${String(error)}`);
+      return [];
+    }
   }
 
   private fire(item: ScheduledItem): void {

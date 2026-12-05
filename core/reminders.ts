@@ -1,6 +1,6 @@
 /** Reminder business logic. Stored times are epoch ms; wall-clock arithmetic uses the local time zone. */
 
-import { nextFullHour, resolveDueAt, todayIso } from './tasks';
+import { formatTaskTime, nextFullHour, resolveDueAt, todayIso } from './tasks';
 
 export const REPEATS = ['never', 'daily', 'weekdays', 'weekly', 'monthly'] as const;
 export type Repeat = (typeof REPEATS)[number];
@@ -22,6 +22,8 @@ export interface Reminder {
   enabled: boolean;
   /** When set, the alert is postponed to this time. */
   snoozedUntil: number | null;
+  /** Alert time of the last occurrence that fired; that occurrence never fires again. */
+  lastFiredAt: number | null;
   /** Day of month a monthly repeat aims for (31 stays 31 after a short month). */
   anchorDay: number;
   createdAt: number;
@@ -41,8 +43,6 @@ export interface ReminderGroup {
   label: 'Upcoming' | 'Past';
   reminders: Reminder[];
 }
-
-const MINUTE_MS = 60_000;
 
 function daysInMonth(year: number, month: number): number {
   return new Date(year, month + 1, 0).getDate();
@@ -98,29 +98,31 @@ export function rollForward(reminder: Reminder, now: number): number {
   return at;
 }
 
-/** When the alert should fire: the snooze time if snoozed, else the event time minus the offset. */
-export function alertAt(reminder: Reminder): number {
-  return reminder.snoozedUntil ?? reminder.fireAt - reminder.alertOffsetMin * MINUTE_MS;
-}
+/** The time a reminder is next due in the list: its snooze time while snoozed, else its event time. */
+const listTime = (r: Reminder) => r.snoozedUntil ?? r.fireAt;
 
-export function snoozeUntil(now: number, snoozeMin: number): number {
-  return now + snoozeMin * MINUTE_MS;
-}
-
-/** Upcoming (soonest first) and Past (most recent first); empty groups are left out. */
+/**
+ * Upcoming (soonest first) and Past (most recent first); empty groups are left out.
+ * A snoozed reminder stays in Upcoming for as long as snoozedUntil is set.
+ */
 export function groupReminders(reminders: readonly Reminder[], now: number): ReminderGroup[] {
   const upcoming: Reminder[] = [];
   const past: Reminder[] = [];
   for (const r of reminders) {
-    const isUpcoming = r.fireAt > now || (r.snoozedUntil !== null && r.snoozedUntil > now);
+    const isUpcoming = r.snoozedUntil !== null || r.fireAt > now;
     (isUpcoming ? upcoming : past).push(r);
   }
-  upcoming.sort((a, b) => a.fireAt - b.fireAt);
+  upcoming.sort((a, b) => listTime(a) - listTime(b));
   past.sort((a, b) => b.fireAt - a.fireAt);
   const groups: ReminderGroup[] = [];
   if (upcoming.length) groups.push({ label: 'Upcoming', reminders: upcoming });
   if (past.length) groups.push({ label: 'Past', reminders: past });
   return groups;
+}
+
+/** Card chip text while a reminder is snoozed; null otherwise. */
+export function snoozedUntilLabel(r: Reminder): string | null {
+  return r.snoozedUntil === null ? null : `Snoozed until ${formatTaskTime(r.snoozedUntil)}`;
 }
 
 const LINK = /https?:\/\/[^\s<>"']+/gi;

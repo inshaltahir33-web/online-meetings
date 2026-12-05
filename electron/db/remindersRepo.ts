@@ -1,9 +1,12 @@
 import type Database from 'better-sqlite3';
 import {
-  alertAt,
-  nextFireAt,
+  applyDone,
+  applySnooze,
+  fireOccurrence,
+  nextAlertAt,
+} from '../../core/reminderState';
+import {
   rollForward,
-  snoozeUntil,
   type Reminder,
   type ReminderInput,
   type Repeat,
@@ -20,6 +23,7 @@ interface ReminderRow {
   notes: string | null;
   enabled: number;
   snoozed_until: number | null;
+  last_fired_at: number | null;
   anchor_day: number;
   created_at: number;
 }
@@ -33,9 +37,9 @@ export interface RemindersRepo {
   remove: (id: string) => boolean;
   /** Postpones the alert by the reminder's own snooze length. */
   snooze: (id: string) => Reminder | null;
-  /** The alert fired: a snoozed reminder is cleared, a repeating one moves to its next occurrence. */
+  /** The alert fired: records the occurrence; a snoozed one only clears the snooze, a repeat moves on. */
   markFired: (id: string) => Reminder | null;
-  /** Done on the toast: drops any snooze. */
+  /** Done on the toast: drops any snooze and finishes this occurrence. */
   dismiss: (id: string) => Reminder | null;
   /** Moves repeating reminders whose time has passed to their next occurrence (e.g. after the app was closed). */
   catchUp: () => void;
@@ -43,12 +47,16 @@ export interface RemindersRepo {
   scheduled: () => ScheduledItem[];
 }
 
-/** Schema from docs/spec/08-data-model.md, plus snooze_min, snoozed_until and anchor_day. */
+/** Schema from docs/spec/08-data-model.md, plus snooze_min, snoozed_until, last_fired_at and anchor_day. */
 export function migrateReminders(db: Database.Database): void {
   db.exec(`CREATE TABLE IF NOT EXISTS reminders (
     id TEXT PRIMARY KEY, title TEXT NOT NULL, fire_at INTEGER, repeat TEXT DEFAULT 'never',
     alert_offset_min INTEGER DEFAULT 0, notes TEXT, enabled INTEGER DEFAULT 1, created_at INTEGER,
-    snooze_min INTEGER DEFAULT 10, snoozed_until INTEGER, anchor_day INTEGER)`);
+    snooze_min INTEGER DEFAULT 10, snoozed_until INTEGER, anchor_day INTEGER, last_fired_at INTEGER)`);
+  const columns = db.prepare<[], { name: string }>('PRAGMA table_info(reminders)').all();
+  if (!columns.some((c) => c.name === 'last_fired_at')) {
+    db.exec('ALTER TABLE reminders ADD COLUMN last_fired_at INTEGER');
+  }
 }
 
 function toReminder(row: ReminderRow): Reminder {
@@ -62,6 +70,7 @@ function toReminder(row: ReminderRow): Reminder {
     notes: row.notes ?? '',
     enabled: row.enabled === 1,
     snoozedUntil: row.snoozed_until,
+    lastFiredAt: row.last_fired_at,
     anchorDay: row.anchor_day,
     createdAt: row.created_at,
   };
@@ -81,6 +90,16 @@ export function createRemindersRepo(
     db
       .prepare('UPDATE reminders SET fire_at = ?, snoozed_until = NULL WHERE id = ?')
       .run(fireAt, id);
+  /** Applies a state-machine step and persists the fields it can change. */
+  const transition = (id: string, step: (r: Reminder) => Reminder) => {
+    const reminder = get(id);
+    if (!reminder) return null;
+    const next = step(reminder);
+    db.prepare(
+      'UPDATE reminders SET fire_at = ?, snoozed_until = ?, last_fired_at = ? WHERE id = ?',
+    ).run(next.fireAt, next.snoozedUntil, next.lastFiredAt, id);
+    return get(id);
+  };
   const list = () =>
     db
       .prepare<[], ReminderRow>('SELECT * FROM reminders ORDER BY fire_at, rowid')
@@ -135,31 +154,9 @@ export function createRemindersRepo(
         id,
       ),
     remove: (id) => db.prepare('DELETE FROM reminders WHERE id = ?').run(id).changes > 0,
-    snooze: (id) => {
-      const reminder = get(id);
-      if (!reminder) return null;
-      return changed(
-        db
-          .prepare('UPDATE reminders SET snoozed_until = ? WHERE id = ?')
-          .run(snoozeUntil(deps.now(), reminder.snoozeMin), id),
-        id,
-      );
-    },
-    markFired: (id) => {
-      const reminder = get(id);
-      if (!reminder) return null;
-      if (reminder.snoozedUntil !== null) {
-        return changed(
-          db.prepare('UPDATE reminders SET snoozed_until = NULL WHERE id = ?').run(id),
-          id,
-        );
-      }
-      const next = nextFireAt(reminder.fireAt, reminder.repeat, reminder.anchorDay);
-      if (next !== null) setFireAt(id, rollForward({ ...reminder, fireAt: next }, deps.now()));
-      return get(id);
-    },
-    dismiss: (id) =>
-      changed(db.prepare('UPDATE reminders SET snoozed_until = NULL WHERE id = ?').run(id), id),
+    snooze: (id) => transition(id, (r) => applySnooze(r, deps.now())),
+    markFired: (id) => transition(id, (r) => fireOccurrence(r, deps.now())),
+    dismiss: (id) => transition(id, applyDone),
     catchUp: () => {
       const now = deps.now();
       for (const r of list()) {
@@ -168,8 +165,9 @@ export function createRemindersRepo(
       }
     },
     scheduled: () =>
-      list()
-        .filter((r) => r.enabled)
-        .map((r) => ({ key: `reminder:${r.id}`, at: alertAt(r), title: r.title, body: r.notes })),
+      list().flatMap((r) => {
+        const at = nextAlertAt(r);
+        return at === null ? [] : [{ key: `reminder:${r.id}`, at, title: r.title, body: r.notes }];
+      }),
   };
 }

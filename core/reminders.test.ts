@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alertAt,
   draftFromReminder,
   emptyDraft,
   validateReminderDraft,
@@ -9,7 +8,7 @@ import {
   nextFireAt,
   parseReminderInput,
   rollForward,
-  snoozeUntil,
+  snoozedUntilLabel,
   type Reminder,
 } from './reminders';
 
@@ -26,6 +25,7 @@ const reminder = (overrides: Partial<Reminder> = {}): Reminder => ({
   notes: '',
   enabled: true,
   snoozedUntil: null,
+  lastFiredAt: null,
   anchorDay: 9,
   createdAt: 0,
   ...overrides,
@@ -80,24 +80,6 @@ describe('rollForward', () => {
   });
 });
 
-describe('alertAt', () => {
-  it('is the event time for "at time"', () => {
-    expect(alertAt(reminder())).toBe(local(2026, 12, 9, 22));
-  });
-  it.each([5, 10, 15, 30])('is %i minutes before', (min) => {
-    expect(alertAt(reminder({ alertOffsetMin: min }))).toBe(local(2026, 12, 9, 22) - min * 60_000);
-  });
-  it('uses the snooze time when snoozed', () => {
-    expect(alertAt(reminder({ snoozedUntil: 12345 }))).toBe(12345);
-  });
-});
-
-describe('snoozeUntil', () => {
-  it('is now plus the snooze length', () => {
-    expect(snoozeUntil(1_000, 10)).toBe(1_000 + 600_000);
-  });
-});
-
 describe('groupReminders', () => {
   const now = local(2026, 12, 9, 12);
   it('splits into Upcoming (soonest first) and Past (latest first)', () => {
@@ -121,6 +103,32 @@ describe('groupReminders', () => {
   it('keeps a snoozed past reminder upcoming', () => {
     const r = reminder({ fireAt: local(2026, 12, 1), snoozedUntil: now + 1000 });
     expect(groupReminders([r], now)[0]?.label).toBe('Upcoming');
+  });
+  it('keeps a reminder upcoming while snoozedUntil is set, even if that time has passed', () => {
+    const r = reminder({ fireAt: local(2026, 12, 1), snoozedUntil: now - 1000 });
+    expect(groupReminders([r], now)[0]?.label).toBe('Upcoming');
+  });
+  it('orders a snoozed reminder in Upcoming by its snooze time', () => {
+    const groups = groupReminders(
+      [
+        reminder({ id: 'late', fireAt: local(2026, 12, 20) }),
+        reminder({ id: 'snoozed', fireAt: local(2026, 12, 1), snoozedUntil: local(2026, 12, 15) }),
+        reminder({ id: 'soon', fireAt: local(2026, 12, 10) }),
+      ],
+      now,
+    );
+    expect(groups[0]?.reminders.map((r) => r.id)).toEqual(['soon', 'snoozed', 'late']);
+  });
+});
+
+describe('snoozedUntilLabel', () => {
+  it('shows the snooze time while snoozed', () => {
+    expect(snoozedUntilLabel(reminder({ snoozedUntil: local(2026, 12, 9, 22, 5) }))).toBe(
+      'Snoozed until 10:05 PM',
+    );
+  });
+  it('is null when not snoozed', () => {
+    expect(snoozedUntilLabel(reminder({ snoozedUntil: null }))).toBeNull();
   });
 });
 

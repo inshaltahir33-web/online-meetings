@@ -16,6 +16,7 @@ const base = (id: string, overrides: Partial<Reminder> = {}): Reminder => ({
   notes: '',
   enabled: true,
   snoozedUntil: null,
+  lastFiredAt: null,
   anchorDay: 1,
   createdAt: 0,
   ...overrides,
@@ -81,6 +82,19 @@ describe('Reminders screen', () => {
     expect(within(upcoming).getByRole('heading', { name: 'soon' })).toBeInTheDocument();
     const past = screen.getByRole('region', { name: 'Past' });
     expect(within(past).getByRole('heading', { name: 'old' })).toBeInTheDocument();
+  });
+
+  it('shows a snoozed reminder in Upcoming with a "Snoozed until" chip', async () => {
+    const snoozedUntil = new Date(2020, 0, 1, 21, 30).getTime();
+    installFakeApi([
+      base('plain'),
+      base('napping', { fireAt: new Date(2020, 0, 1, 21, 20).getTime(), snoozedUntil }),
+    ]);
+    render(<Reminders />);
+    const upcoming = await screen.findByRole('region', { name: 'Upcoming' });
+    expect(within(upcoming).getByRole('heading', { name: 'napping' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Past' })).not.toBeInTheDocument();
+    expect(within(upcoming).getAllByText('Snoozed until 09:30 PM')).toHaveLength(1);
   });
 
   it('adds a reminder with the fields in the specified order', async () => {

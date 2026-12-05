@@ -13,6 +13,7 @@ const reminder = (id: string, overrides: Partial<Reminder> = {}): Reminder => ({
   notes: '',
   enabled: true,
   snoozedUntil: null,
+  lastFiredAt: null,
   anchorDay: 1,
   createdAt: 0,
   ...overrides,

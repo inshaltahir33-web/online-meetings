@@ -11,6 +11,7 @@ import {
 } from 'electron';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { type ActivationPlan, DEEP_LINK_PROTOCOL, planActivation } from '../core/deepLink';
 import { HELLO_KEY, HELLO_VALUE } from '../core/hello';
 import { detectMeetingLink } from '../core/reminders';
 import type { ScheduledItem } from '../core/schedule';
@@ -105,35 +106,61 @@ function remindersChanged(): void {
   mainWindow?.webContents.send('reminders:changed');
 }
 
-function runReminderAction(id: string, action: ReminderToastAction, joinUrl: string | null): void {
-  log(`toast: reminder ${id} action ${action}`);
-  if (action === 'join' && joinUrl) void shell.openExternal(joinUrl);
-  else if (action === 'snooze') reminders?.snooze(id);
-  else if (action === 'done') reminders?.dismiss(id);
+/** Join links of shown reminder toasts, for a Join pressed on a reminder not in the db (dev test). */
+const reminderJoinUrls = new Map<string, string>();
+
+/** Applies a toast button silently: never shows or focuses the window. */
+function runReminderAction(id: string, action: ReminderToastAction): void {
+  log(`toast: reminder ${id} action received: ${action}`);
+  // The toast is already gone from screen; drop our handle so a stale one is never re-closed later.
+  reminderToasts.delete(id);
+  const notes = reminders?.get(id)?.notes;
+  const joinUrl = (notes ? detectMeetingLink(notes) : null) ?? reminderJoinUrls.get(id) ?? null;
+  if (action === 'join') {
+    if (joinUrl) void shell.openExternal(joinUrl);
+    log(`toast: reminder ${id} join applied (${joinUrl ? 'opened link' : 'no link found'})`);
+  } else if (action === 'snooze') {
+    const snoozed = reminders?.snooze(id);
+    log(
+      snoozed?.snoozedUntil
+        ? `toast: reminder ${id} snooze applied; next fire at ${new Date(snoozed.snoozedUntil).toISOString()}`
+        : `toast: reminder ${id} snooze not applied (reminder not found)`,
+    );
+  } else {
+    const done = reminders?.dismiss(id);
+    log(
+      `toast: reminder ${id} done ${done ? 'applied; no more alerts this occurrence' : 'not applied (reminder not found)'}`,
+    );
+  }
   remindersChanged();
 }
 
 function showReminderToast(id: string): void {
   const reminder = reminders?.get(id);
   if (!reminder) return;
+  // Persist "fired" before the toast shows, so nothing can fire this occurrence twice.
+  reminders?.markFired(id);
   fireReminderToast(id, reminder);
-  // Schedule the next repeat, after the scheduler has finished its current pass.
-  setImmediate(() => {
-    reminders?.markFired(id);
-    remindersChanged();
-  });
+  // No scheduler refresh here: it is mid-pass and re-reads its sources itself.
+  mainWindow?.webContents.send('reminders:changed');
 }
+
+/** One toast per reminder: showing a new one replaces the old one (Electron has no toast tag). */
+const reminderToasts = new Map<string, Electron.Notification>();
 
 function fireReminderToast(
   id: string,
   reminder: { title: string; notes: string; snoozeMin: number },
 ): void {
   if (!Notification.isSupported()) return;
+  reminderToasts.get(id)?.close();
   const joinUrl = detectMeetingLink(reminder.notes);
+  if (joinUrl) reminderJoinUrls.set(id, joinUrl);
   const options: Electron.NotificationConstructorOptions =
     process.platform === 'win32'
       ? {
           toastXml: buildReminderToastXml({
+            id,
             title: reminder.title,
             body: reminder.notes,
             snoozeMin: reminder.snoozeMin,
@@ -141,25 +168,30 @@ function fireReminderToast(
           }),
         }
       : { title: reminder.title, body: reminder.notes };
-  log(
-    `toast: new Notification options keys=[${Object.keys(options).join(',')}] toastXml=${options.toastXml ?? 'none'}`,
-  );
   const toast = new Notification(options);
   toasts.add(toast);
-  toast.on('show', () => log(`toast: shown reminder "${reminder.title}"`));
-  toast.on('click', showWindow);
-  toast.on('action', (_event, index) => {
-    const action = actionForIndex(index, joinUrl);
-    if (action) runReminderAction(id, action, joinUrl);
-  });
-  toast.on('close', () => toasts.delete(toast));
-  toast.on('failed', (_event, error) => {
+  reminderToasts.set(id, toast);
+  const forget = () => {
     toasts.delete(toast);
+    if (reminderToasts.get(id) === toast) reminderToasts.delete(id);
+  };
+  toast.on('show', () => log(`toast: shown reminder ${id} "${reminder.title}"`));
+  // Fallbacks only: the body and buttons normally arrive as protocol activations (see runActivation).
+  toast.on('click', () => {
+    log(`toast: reminder ${id} body click event`);
+    showWindow();
+  });
+  // Fallback only: buttons normally arrive as protocol activations (see handleDeepLink).
+  toast.on('action', (_event, index) => {
+    log(`toast: reminder ${id} button index ${index}`);
+    const action = actionForIndex(index, joinUrl);
+    if (action) runReminderAction(id, action);
+  });
+  toast.on('close', forget);
+  toast.on('failed', (_event, error) => {
+    forget();
     log(`toast: failed reminder "${reminder.title}": ${error}`);
   });
-  log(
-    `toast: reminder xml ${process.platform === 'win32' ? 'toastXml' : 'plain'} actions=${joinUrl ? 'join,' : ''}snooze,done`,
-  );
   toast.show();
 }
 
@@ -219,10 +251,55 @@ function createWindow(): void {
   }
 }
 
-if (!app.requestSingleInstanceLock()) {
+/** Carries out an activation; only plans with showWindow touch the window (spec: reminder actions are silent). */
+function runActivation(plan: ActivationPlan): void {
+  switch (plan.kind) {
+    case 'reminder':
+      runReminderAction(plan.id, plan.action);
+      break;
+    case 'join':
+      // TODO(spec 14): validate with isAllowedHost and open the in-app meeting.
+      log(`deep link: join requested for ${plan.url}`);
+      break;
+    case 'ignore':
+      log(`deep link: ignored invalid "${plan.raw}"`);
+      break;
+    case 'open':
+      break;
+  }
+  if (plan.showWindow) showWindow();
+}
+
+/** How this process was launched; a toast-button launch starts hidden in the tray. */
+const startupPlan = planActivation(process.argv);
+/** Activations from a second instance that arrived before startApp finished. */
+const pendingActivations: ActivationPlan[] = [];
+let started = false;
+
+// The lock must be taken before anything starts, so a protocol launch never runs a second
+// scheduler: the second instance forwards its argv (via 'second-instance') and quits.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  log(
+    `startup: another instance is running; forwarding ${JSON.stringify(process.argv.slice(1))} and quitting`,
+  );
   app.quit();
 } else {
-  app.on('second-instance', showWindow);
+  app.on('second-instance', (_event, argv) => {
+    const plan = planActivation(argv);
+    log(
+      `second-instance: argv ${JSON.stringify(argv.slice(1))} -> ${plan.kind} (showWindow=${plan.showWindow})`,
+    );
+    if (started) runActivation(plan);
+    else pendingActivations.push(plan);
+  });
+}
+
+// Packaged (MSIX) builds register the protocol in the manifest; dev registers electron.exe + app path.
+if (gotLock && process.defaultApp && process.argv[1]) {
+  app.setAsDefaultProtocolClient(DEEP_LINK_PROTOCOL, process.execPath, [
+    path.resolve(process.argv[1]),
+  ]);
 }
 
 // Windows toasts are attributed to this id, so it must be set before any Notification (dev and prod).
@@ -277,8 +354,11 @@ function startApp(): void {
     });
   }
   startScheduler();
-  createWindow();
   createTray();
+  log(`startup: launch plan ${startupPlan.kind} (showWindow=${startupPlan.showWindow})`);
+  runActivation(startupPlan);
+  started = true;
+  for (const plan of pendingActivations.splice(0)) runActivation(plan);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -289,10 +369,12 @@ process.on('uncaughtException', (error) =>
   log(`uncaught exception: ${error.stack ?? String(error)}`),
 );
 
-app
-  .whenReady()
-  .then(startApp)
-  .catch((error: unknown) => log(`startup failed: ${String(error)}`));
+if (gotLock) {
+  app
+    .whenReady()
+    .then(startApp)
+    .catch((error: unknown) => log(`startup failed: ${String(error)}`));
+}
 
 app.on('before-quit', () => {
   quitting = true;

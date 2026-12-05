@@ -1,6 +1,10 @@
-export type ReminderToastAction = 'snooze' | 'done' | 'join';
+import { OPEN_URL, reminderActionUrl, type ReminderAction } from '../../core/deepLink';
+
+export type ReminderToastAction = ReminderAction;
 
 export interface ReminderToastInput {
+  /** Reminder id, carried in each button's protocol URL. */
+  id: string;
   title: string;
   body: string;
   snoozeMin: number;
@@ -29,19 +33,22 @@ const label = (action: ReminderToastAction, snoozeMin: number) =>
   action === 'join' ? 'Join' : action === 'done' ? 'Done' : `Snooze ${snoozeMin} min`;
 
 /**
- * Toast XML for Windows. Buttons carry `action=<index>` so Electron reports which one was pressed.
- * Reminders stay on screen until dismissed (scenario="reminder").
+ * Toast XML for Windows: a normal toast (no scenario) that goes to Action Center. Buttons use
+ * protocol activation (onlinemeetings://reminder?id=…&action=…), because Electron does not reliably
+ * emit 'action' for toastXml buttons. The body launches onlinemeetings://open, which shows the
+ * window even if the app was restarted since the toast was shown.
  */
 export function buildReminderToastXml(input: ReminderToastInput): string {
   const buttons = toastActions(input.joinUrl)
     .map(
-      (action, index) =>
-        `<action content="${escapeXml(label(action, input.snoozeMin))}" arguments="action=${index}" activationType="foreground"/>`,
+      (action) =>
+        `<action content="${escapeXml(label(action, input.snoozeMin))}" ` +
+        `arguments="${escapeXml(reminderActionUrl(input.id, action))}" activationType="protocol"/>`,
     )
     .join('');
   const body = input.body ? `<text>${escapeXml(input.body)}</text>` : '';
   return (
-    `<toast scenario="reminder"><visual><binding template="ToastGeneric">` +
+    `<toast launch="${OPEN_URL}" activationType="protocol"><visual><binding template="ToastGeneric">` +
     `<text>${escapeXml(input.title)}</text>${body}</binding></visual>` +
     `<actions>${buttons}</actions></toast>`
   );
