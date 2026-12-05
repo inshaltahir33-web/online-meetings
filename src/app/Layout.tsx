@@ -1,0 +1,13 @@
+import { Outlet } from 'react-router-dom';
+import { Sidebar } from './Sidebar';
+
+export function Layout() {
+  return (
+    <div className="flex h-screen">
+      <Sidebar />
+      <main className="min-w-0 flex-1 overflow-y-auto bg-bg p-6">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
