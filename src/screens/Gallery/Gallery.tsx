@@ -190,6 +190,32 @@ export function Gallery() {
           >
             Send test notification
           </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              window.api
+                .sendTestReminderToast()
+                .then((ok) =>
+                  setTestResult(ok ? 'Reminder toast sent.' : 'Notifications not supported.'),
+                )
+                .catch((error: unknown) => setTestResult(`Failed: ${String(error)}`));
+            }}
+          >
+            Test reminder toast
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              window.api
+                .sendTestMinimalToast()
+                .then((ok) =>
+                  setTestResult(ok ? 'Minimal toast sent.' : 'Notifications not supported.'),
+                )
+                .catch((error: unknown) => setTestResult(`Failed: ${String(error)}`));
+            }}
+          >
+            Test minimal toastXml
+          </Button>
           {testResult && <span className="text-ui-sm text-secondary">{testResult}</span>}
         </div>
       </Section>

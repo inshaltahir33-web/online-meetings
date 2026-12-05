@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import path from 'node:path';
 import { app } from 'electron';
+import { migrateReminders } from './remindersRepo';
 import { migrateTasks } from './tasksRepo';
 
 let db: Database.Database | null = null;
@@ -14,6 +15,7 @@ export function openDb(): Database.Database {
     value TEXT NOT NULL
   )`);
   migrateTasks(db);
+  migrateReminders(db);
   return db;
 }
 

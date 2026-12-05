@@ -70,6 +70,7 @@ const assets = {
 const manifest = (arch) => `<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
   <Identity Name="${cfg.identityName}" Publisher="${cfg.publisher}" Version="${cfg.version}" ProcessorArchitecture="${arch}" />
@@ -92,6 +93,11 @@ const manifest = (arch) => `<?xml version="1.0" encoding="utf-8"?>
                           Square44x44Logo="Assets\\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\\Wide310x150Logo.png" />
       </uap:VisualElements>
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask" Executable="${cfg.executable}" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="OnlineMeetingsStartup" Enabled="false" DisplayName="${cfg.displayName}" />
+        </desktop:Extension>
+      </Extensions>
     </Application>
   </Applications>
   <Capabilities>
