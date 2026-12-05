@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { cx } from './cx';
 
 interface IconButtonProps extends Omit<ComponentPropsWithoutRef<'button'>, 'aria-label'> {
@@ -9,15 +9,13 @@ interface IconButtonProps extends Omit<ComponentPropsWithoutRef<'button'>, 'aria
   size?: 'md' | 'sm';
 }
 
-export function IconButton({
-  tone = 'tile',
-  size = 'md',
-  type = 'button',
-  className,
-  ...rest
-}: IconButtonProps) {
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { tone = 'tile', size = 'md', type = 'button', className, ...rest },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type={type}
       className={cx(
         'inline-flex shrink-0 items-center justify-center rounded-full text-text transition hover:brightness-95 disabled:opacity-50',
@@ -30,4 +28,4 @@ export function IconButton({
       {...rest}
     />
   );
-}
+});

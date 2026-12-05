@@ -21,3 +21,12 @@ export function Toast({ message, action }: ToastProps) {
     </div>
   );
 }
+
+/** Pins a toast to the bottom centre of the window. */
+export function ToastViewport({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center">
+      <div className="pointer-events-auto">{children}</div>
+    </div>
+  );
+}

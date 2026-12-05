@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
+import { CircleHalf, type Icon } from '@phosphor-icons/react';
 import { cx } from './cx';
 
 export interface SettingsMenuItem {
   id: string;
   label: string;
+  icon: Icon;
   onSelect: () => void;
 }
 
@@ -18,7 +20,7 @@ interface SettingsMenuProps {
 }
 
 const itemClass =
-  'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-ui-base text-text hover:bg-muted focus-visible:bg-muted';
+  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-ui-base text-text hover:bg-muted focus-visible:bg-muted';
 
 export function SettingsMenu({
   id,
@@ -75,7 +77,8 @@ export function SettingsMenu({
         onClick={onToggleDarkMode}
         className={itemClass}
       >
-        Dark Mode
+        <CircleHalf size={20} weight="fill" aria-hidden />
+        <span className="flex-1">Dark Mode</span>
         <span
           aria-hidden
           className={cx(
@@ -102,6 +105,7 @@ export function SettingsMenu({
           }}
           className={itemClass}
         >
+          <item.icon size={20} weight="fill" aria-hidden />
           {item.label}
         </button>
       ))}

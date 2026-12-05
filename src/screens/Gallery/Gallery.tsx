@@ -42,6 +42,7 @@ export function Gallery() {
   const [meetingId, setMeetingId] = useState('');
   const [notes, setNotes] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [testResult, setTestResult] = useState('');
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-10 px-6 py-10">
@@ -169,6 +170,28 @@ export function Gallery() {
             text="Nothing is scheduled for today."
           />
         </Card>
+      </Section>
+
+      <Section title="Test notification (dev only)">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setTestResult('Sending...');
+              window.api
+                .sendTestNotification()
+                .then((ok) =>
+                  setTestResult(
+                    ok ? 'Sent. Check the Windows toast.' : 'Notifications not supported.',
+                  ),
+                )
+                .catch((error: unknown) => setTestResult(`Failed: ${String(error)}`));
+            }}
+          >
+            Send test notification
+          </Button>
+          {testResult && <span className="text-ui-sm text-secondary">{testResult}</span>}
+        </div>
       </Section>
 
       <Section title="Toast">

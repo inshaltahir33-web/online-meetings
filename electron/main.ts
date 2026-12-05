@@ -1,13 +1,31 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeImage,
+  Notification,
+  powerMonitor,
+  Tray,
+} from 'electron';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { HELLO_KEY, HELLO_VALUE } from '../core/hello';
-import { closeDb, getSetting, setSetting } from './db/db';
+import type { ScheduledItem } from '../core/schedule';
+import { closeDb, getSetting, openDb, setSetting } from './db/db';
+import { createTasksRepo } from './db/tasksRepo';
+import { registerTasksIpc } from './ipc/tasksIpc';
+import { log } from './log';
+import { NotificationScheduler } from './notifications/scheduler';
 
 const devUrl = process.env['VITE_DEV_SERVER_URL'];
 const APP_TITLE = 'Online Meetings for Desktop';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let scheduler: NotificationScheduler | null = null;
+/** Shown toasts, kept so their click handlers are not garbage-collected. */
+const toasts = new Set<Notification>();
 
 function showWindow(): void {
   if (!mainWindow) {
@@ -50,6 +68,31 @@ function createTray(): void {
   tray.on('click', showWindow);
 }
 
+function showToast(item: ScheduledItem): void {
+  if (!Notification.isSupported()) {
+    log(`toast: Notification.isSupported() is false; dropped "${item.title}"`);
+    return;
+  }
+  const toast = new Notification({ title: item.title, body: item.body });
+  toasts.add(toast);
+  toast.on('show', () => log(`toast: shown "${item.title}"`));
+  toast.on('click', showWindow);
+  toast.on('close', () => toasts.delete(toast));
+  toast.on('failed', (_event, error) => {
+    toasts.delete(toast);
+    log(`toast: failed "${item.title}": ${error}`);
+  });
+  toast.show();
+}
+
+function startScheduler(): void {
+  const tasks = createTasksRepo(openDb(), { now: Date.now, newId: randomUUID });
+  scheduler = new NotificationScheduler(showToast, log);
+  registerTasksIpc(tasks, () => scheduler?.refresh());
+  scheduler.addSource(tasks.scheduled);
+  powerMonitor.on('resume', () => scheduler?.refresh());
+}
+
 function createWindow(): void {
   Menu.setApplicationMenu(null);
   const win = new BrowserWindow({
@@ -84,6 +127,9 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow);
 }
 
+// Windows toasts are attributed to this id, so it must be set before any Notification (dev and prod).
+app.setAppUserModelId('com.bindlabs.onlinemeetings');
+
 void app.whenReady().then(() => {
   setSetting(HELLO_KEY, HELLO_VALUE);
   ipcMain.handle('settings:get', (_event, key: unknown) =>
@@ -92,6 +138,24 @@ void app.whenReady().then(() => {
   ipcMain.handle('settings:set', (_event, key: unknown, value: unknown) => {
     if (typeof key === 'string' && typeof value === 'string') setSetting(key, value);
   });
+  log(
+    `startup: v${app.getVersion()} packaged=${app.isPackaged} AUMID=com.bindlabs.onlinemeetings ` +
+      `Notification.isSupported=${Notification.isSupported()}`,
+  );
+  if (!app.isPackaged) {
+    ipcMain.handle('dev:test-notification', () => {
+      const supported = Notification.isSupported();
+      log(`test notification requested (supported=${supported})`);
+      showToast({
+        key: 'dev:test',
+        at: Date.now(),
+        title: 'Test notification',
+        body: 'If you can read this, toasts work.',
+      });
+      return supported;
+    });
+  }
+  startScheduler();
   createWindow();
   createTray();
   app.on('activate', () => {
@@ -100,6 +164,7 @@ void app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  scheduler?.stop();
   closeDb();
   if (process.platform !== 'darwin') app.quit();
 });

@@ -1,6 +1,15 @@
 import { useCallback, useId, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { CaretRight, Gear } from '@phosphor-icons/react';
+import {
+  ArrowsCounterClockwise,
+  CaretRight,
+  ChatCircleDots,
+  Gear,
+  ShareNetwork,
+  SlidersHorizontal,
+  SquaresFour,
+  Star,
+} from '@phosphor-icons/react';
 import { AppIcon } from '../components/AppIcon';
 import { cx } from '../components/cx';
 import { ProPromoCard } from '../components/ProPromoCard';
@@ -21,12 +30,12 @@ function stub(name: string): () => void {
 }
 
 const MENU_ITEMS: SettingsMenuItem[] = [
-  { id: 'restore', label: 'Restore', onSelect: stub('Restore') },
-  { id: 'rate', label: 'Rate Us', onSelect: stub('Rate Us') },
-  { id: 'support', label: 'Support', onSelect: stub('Support') },
-  { id: 'more', label: 'More Apps', onSelect: stub('More Apps') },
-  { id: 'share', label: 'Share App', onSelect: stub('Share App') },
-  { id: 'prefs', label: 'Preferences…', onSelect: stub('Preferences') },
+  { id: 'restore', label: 'Restore', icon: ArrowsCounterClockwise, onSelect: stub('Restore') },
+  { id: 'rate', label: 'Rate Us', icon: Star, onSelect: stub('Rate Us') },
+  { id: 'support', label: 'Support', icon: ChatCircleDots, onSelect: stub('Support') },
+  { id: 'more', label: 'More Apps', icon: SquaresFour, onSelect: stub('More Apps') },
+  { id: 'share', label: 'Share App', icon: ShareNetwork, onSelect: stub('Share App') },
+  { id: 'prefs', label: 'Preferences…', icon: SlidersHorizontal, onSelect: stub('Preferences') },
 ];
 
 function darkNow(pref: string): boolean {

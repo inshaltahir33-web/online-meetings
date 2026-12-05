@@ -8,5 +8,5 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "core", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "core", "electron/**/*.test.ts", "vite.config.ts", "vitest.config.ts"]
 }
