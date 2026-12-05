@@ -1,6 +1,6 @@
 import { useCallback, useId, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { ChevronRight, Settings } from 'lucide-react';
+import { CaretRight, Gear } from '@phosphor-icons/react';
 import { AppIcon } from '../components/AppIcon';
 import { cx } from '../components/cx';
 import { ProPromoCard } from '../components/ProPromoCard';
@@ -9,7 +9,8 @@ import { useEntitlementStore } from '../store/entitlementStore';
 import { useThemeStore } from '../store/themeStore';
 import { APP_ROUTES } from './routes';
 
-const rowClass = 'flex h-11 w-full items-center gap-3 rounded-full px-3 text-ui-base transition';
+const rowClass =
+  'flex h-[38px] w-full items-center gap-3 rounded-full px-3 text-ui-base transition';
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cx(rowClass, isActive ? 'bg-primary text-on-primary' : 'text-text hover:bg-muted');
@@ -55,13 +56,13 @@ export function Sidebar() {
         <AppIcon size={44} />
         <span className="text-title-sheet font-bold text-text">Meetings</span>
       </div>
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+      <nav aria-label="Main" className="flex flex-1 flex-col">
         {(['Meetings', 'Additional'] as const).map((section) => (
-          <div key={section} className="flex flex-col gap-1 pb-3">
-            <span className="px-3 py-2 text-ui-sm text-secondary">{section}</span>
+          <div key={section} className="mt-4 flex flex-col gap-2.5">
+            <span className="px-3 text-ui-xs text-secondary">{section}</span>
             {APP_ROUTES.filter((r) => r.section === section).map((r) => (
               <NavLink key={r.path} to={r.path} className={navClass}>
-                <r.icon size={20} aria-hidden />
+                <r.icon size={20} weight="fill" aria-hidden />
                 {r.title}
               </NavLink>
             ))}
@@ -76,9 +77,9 @@ export function Sidebar() {
                   onClick={() => (menuOpen ? close() : setMenuOpen(true))}
                   className={cx(rowClass, 'text-text hover:bg-muted')}
                 >
-                  <Settings size={20} aria-hidden />
+                  <Gear size={20} weight="fill" aria-hidden />
                   <span className="flex-1 text-left">Settings</span>
-                  <ChevronRight size={18} aria-hidden />
+                  <CaretRight size={18} weight="bold" aria-hidden />
                 </button>
                 {menuOpen && (
                   <SettingsMenu

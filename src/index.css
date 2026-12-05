@@ -22,11 +22,15 @@
   --color-danger-soft: var(--danger-soft);
   --color-toast: var(--toast-bg);
   --color-on-toast: var(--toast-text);
+  --color-service-meet: var(--service-meet);
+  --color-service-zoom: var(--service-zoom);
+  --color-service-teams: var(--service-teams);
   --font-sans: 'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --radius-card: var(--r-card);
   --radius-sheet: var(--r-sheet);
   --shadow-card: var(--elev-card);
   --shadow-plan: var(--elev-plan);
+  --shadow-badge: var(--elev-badge);
   /* ui-* names avoid clashing with the tokens of the same name in tokens.css */
   --text-ui-xs: var(--text-xs);
   --text-ui-sm: var(--text-sm);

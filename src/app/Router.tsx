@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './Layout';
 import { APP_ROUTES } from './routes';
-import { ScreenTitle } from './ScreenTitle';
 
 // The gallery is a dev tool: the import is dropped from production builds.
 const Gallery = import.meta.env.DEV
@@ -17,7 +16,7 @@ export function Router() {
           <Route element={<Layout />}>
             <Route path="/" element={<Navigate to="/join" replace />} />
             {APP_ROUTES.map((r) => (
-              <Route key={r.path} path={r.path} element={<ScreenTitle />} />
+              <Route key={r.path} path={r.path} element={<r.screen />} />
             ))}
           </Route>
           {Gallery && <Route path="/gallery" element={<Gallery />} />}

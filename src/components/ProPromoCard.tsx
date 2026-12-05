@@ -10,7 +10,11 @@ export function ProPromoCard({ onUpgrade }: { onUpgrade?: () => void }) {
         <span className="rounded-lg bg-primary/20" />
         <span className="rounded-lg bg-muted" />
       </div>
-      <h3 className="text-ui-lg font-semibold text-text">Meet Smarter, Look Better</h3>
+      <h3 className="text-[15px] font-bold leading-snug text-text">
+        Meet Smarter,
+        <br />
+        Look Better
+      </h3>
       <Button variant="gold" fullWidth onClick={onUpgrade}>
         Upgrade to Pro
       </Button>
