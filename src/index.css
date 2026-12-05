@@ -1,7 +1,95 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
 @import './theme/tokens.css';
 
-body {
-  background: var(--color-bg);
-  color: var(--color-fg);
+@theme inline {
+  --color-bg: var(--bg);
+  --color-sidebar: var(--sidebar-bg);
+  --color-card: var(--card);
+  --color-text: var(--text);
+  --color-secondary: var(--text-secondary);
+  --color-primary: var(--primary);
+  --color-primary-disabled: var(--primary-disabled);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-overlay: var(--overlay);
+  --color-muted: var(--surface-muted);
+  --color-segment-selected: var(--segment-selected);
+  --color-on-primary: var(--on-primary);
+  --color-on-accent: var(--on-accent);
+  --color-danger-soft: var(--danger-soft);
+  --color-toast: var(--toast-bg);
+  --color-on-toast: var(--toast-text);
+  --font-sans: 'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --radius-card: var(--r-card);
+  --radius-sheet: var(--r-sheet);
+  --shadow-card: var(--elev-card);
+  --shadow-plan: var(--elev-plan);
+  /* ui-* names avoid clashing with the tokens of the same name in tokens.css */
+  --text-ui-xs: var(--text-xs);
+  --text-ui-sm: var(--text-sm);
+  --text-ui-base: var(--text-base);
+  --text-ui-lg: var(--text-lg);
+  --text-title-sheet: var(--title-sheet);
+  --text-title-sheet--font-weight: var(--title-sheet-weight);
+  --text-title-screen: var(--title-screen);
+  --text-title-screen--font-weight: var(--title-screen-weight);
+  --spacing-control: var(--control-h);
+  --spacing-segment: var(--segment-h);
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Gradient border for the Pro promo card and the "Ready to Join" banner. */
+.rainbow-border {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    var(--rainbow-gradient) border-box;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sheet-enter {
+  animation: sheet-in 220ms ease-out;
+}
+
+.backdrop-enter {
+  animation: fade-in 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-enter,
+  .backdrop-enter {
+    animation: none;
+  }
 }
